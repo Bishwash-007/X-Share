@@ -22,7 +22,17 @@ data class PickedFile(val uri: String, val name: String, val size: Long?)
 data class SavedFile(val name: String, val uri: String, val original: String = name)
 
 /** Where received files went. [fellBack]: the chosen folder could not be used, so Downloads/XShare was. */
-data class ExportResult(val files: List<SavedFile>, val fellBack: Boolean)
+/**
+ * What was saved. [failed] counts files that could not be saved; they stay in
+ * the private folder and are tried again at the next start. [error] is the
+ * first failure, if any.
+ */
+data class ExportResult(
+  val files: List<SavedFile>,
+  val fellBack: Boolean,
+  val failed: Int = 0,
+  val error: Throwable? = null,
+)
 
 /** Files saved from one leftover transfer folder (named by its transfer ID). */
 data class SweptTransfer(val transferId: String, val result: ExportResult)
@@ -108,15 +118,24 @@ class FileAccess(private val context: Context) {
     val saved = mutableListOf<SavedFile>()
     val tree = if (folder.isAvailable()) folder.tree() else null
     val fellBack = tree == null && folder.current() != null
+    var failed = 0
+    var error: Throwable? = null
     try {
       // Files may sit in subfolders when a folder was sent ("Trip/day 1/a.jpg").
+      // One file failing doesn't stop the rest, and what was saved is reported.
       for ((file, path) in receivedFiles(dir)) {
         val sub = path.substringBeforeLast('/', "")
-        saved +=
-          when {
-            tree != null -> toTree(file, tree, sub, path)
-            Build.VERSION.SDK_INT >= 29 -> toMediaStore(file, sub, path)
-            else -> toAppDownloads(file, sub, path)
+        runCatching {
+            when {
+              tree != null -> toTree(file, tree, sub, path)
+              Build.VERSION.SDK_INT >= 29 -> toMediaStore(file, sub, path)
+              else -> toAppDownloads(file, sub, path)
+            }
+          }
+          .onSuccess { saved += it }
+          .onFailure {
+            failed++
+            if (error == null) error = it
           }
       }
     } finally {
@@ -124,7 +143,7 @@ class FileAccess(private val context: Context) {
       // nothing unsaved is left, so a failure never loses a received file.
       if (receivedFiles(dir).isEmpty()) dir.deleteRecursively()
     }
-    return ExportResult(saved, fellBack)
+    return ExportResult(saved, fellBack, failed, error)
   }
 
   /**

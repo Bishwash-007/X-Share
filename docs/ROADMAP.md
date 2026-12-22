@@ -155,7 +155,7 @@
 - [x] macOS integration (T-008; unsigned dev builds only)
 - [ ] Windows integration
 - [ ] Linux integration (core, keychain and cross-OS transfer tested in a container; GUI and LAN discovery not yet)
-- [x] Drag-and-drop and file picker (files only; folders not yet supported)
+- [x] Drag-and-drop and file picker (files and folders)
 - [x] Receive destination and conflict handling (auto-rename from T-003)
 - [x] Transfer list and settings (basic settings; no theme or diagnostics yet)
 
@@ -201,13 +201,14 @@
 - Trusted-device shortcuts
 - Transfer resume
 - Internet relay (optional, never required for LAN transfer)
-- Advanced folder and batch transfer
+- Advanced folder options (empty folders, links, merge rules)
 
 ## Log: phone redesign, QR add code, transfer history (2026-12-22)
 
 - Phone home: a "looking for devices" radar around this phone's avatar, with nearby and paired
   devices as avatars (key glyph, the same pattern as on desktop). A menu (tap "XShare") holds this
-  device, Show my code, Transfers, paired devices, Theme and Settings. **+** opens Add a device.
+  device, Show my code, Transfers, save folder, paired devices, Theme and Clear history (there is
+  no separate Settings page). **+** opens Add a device; the refresh button searches again.
 - Add a device by scanning the QR add code (PROTOCOL.md §10.9), or by typing its address. A code
   for a different key is refused. Desktop shows its code in Settings › Your code.
 - Transfer history kept across restarts (core, `transfer-history.json`, newest 500), grouped by
@@ -215,3 +216,9 @@
   (phone), or "Moved or deleted". Clear all, or clear per device; files are never deleted.
 - Themes (Light, Dark, Catppuccin Latte/Frappé/Macchiato/Mocha, System) and a choosable save
   folder on the phone.
+- Transfers screen: All / Received / Sent filters, in-progress cards, finished transfers by day
+  (Today, Yesterday, Earlier); tap a row for its files. Device page: In progress / Sent / Received
+  tabs and a send bar (gallery, files, folder) at the bottom.
+- Speed and time left on both apps (core averages the last 3 seconds of progress).
+- Folder transfers on desktop and Android: subfolders kept, links and empty subfolders left out,
+  at most 10,000 files. Folders shared in from other apps are not supported yet.

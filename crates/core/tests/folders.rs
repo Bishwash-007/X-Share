@@ -227,3 +227,97 @@ async fn opened_files_may_carry_folder_names() {
         b"inside"
     );
 }
+
+#[cfg(unix)]
+#[tokio::test]
+async fn names_that_cannot_be_sent_are_skipped_not_fatal() {
+    // macOS puts "Icon\r" in folders with a custom icon; "?" is not allowed on Windows.
+    let (mut a, mut b) = connected().await;
+    let src = tempfile::tempdir().unwrap();
+    let dir = src.path().join("Mixed");
+    std::fs::create_dir(&dir).unwrap();
+    std::fs::write(dir.join("ok.txt"), b"ok").unwrap();
+    std::fs::write(dir.join("Icon\r"), b"").unwrap();
+    std::fs::write(dir.join("what?.txt"), b"q").unwrap();
+    let dest = tempfile::tempdir().unwrap();
+    let mut warnings = a.core.subscribe();
+
+    let state = send(&mut a, &mut b, vec![folder(&dir)], dest.path()).await;
+
+    assert_eq!(state, TransferState::Completed);
+    assert!(dest.path().join("Mixed/ok.txt").exists());
+    assert_eq!(
+        std::fs::read_dir(dest.path().join("Mixed"))
+            .unwrap()
+            .count(),
+        1
+    );
+    let mut skipped = None;
+    while let Ok(e) = warnings.try_recv() {
+        if let CoreEvent::CoreWarning { code, message } = e
+            && code == "FOLDER_ITEMS_SKIPPED"
+        {
+            skipped = Some(message);
+        }
+    }
+    assert!(skipped.expect("no skip warning").contains('2'));
+}
+
+#[tokio::test]
+async fn opened_folder_items_with_bad_names_are_skipped() {
+    let (mut a, mut b) = connected().await;
+    let src = tempfile::tempdir().unwrap();
+    let p = src.path().join("x");
+    std::fs::write(&p, b"fine").unwrap();
+    let open = |name: &str| OpenedSource {
+        file: std::fs::File::open(&p).unwrap(),
+        display_name: name.into(),
+    };
+    let id = a
+        .core
+        .create_transfer_from_opened(
+            b.core.local_device().id,
+            vec![open("Album/ok.jpg"), open("Album/b?d.jpg")],
+            true,
+        )
+        .await
+        .unwrap();
+    let dest = tempfile::tempdir().unwrap();
+    tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            if let Ok(CoreEvent::IncomingTransferRequested(s)) = b.events.recv().await
+                && s.id == id
+            {
+                break;
+            }
+        }
+    })
+    .await
+    .expect("Bob was never asked");
+    b.core
+        .accept_transfer(
+            id.clone(),
+            ReceiveDestination::DesktopDirectory {
+                path: dest.path().to_path_buf(),
+            },
+        )
+        .await
+        .unwrap();
+    let end = tokio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            if let Ok(CoreEvent::TransferStateChanged {
+                transfer_id, to, ..
+            }) = a.events.recv().await
+                && transfer_id == id
+                && to.is_terminal()
+            {
+                return to;
+            }
+        }
+    })
+    .await
+    .unwrap();
+    assert_eq!(end, TransferState::Completed);
+    assert!(dest.path().join("Album/ok.jpg").exists());
+    assert!(!dest.path().join("Album/b?d.jpg").exists());
+}

@@ -17,6 +17,8 @@ use crate::types::{FileLocation, TransferSnapshot};
 pub(crate) const HISTORY_FILE: &str = "transfer-history.json";
 /// Most transfers kept; the oldest are dropped first.
 pub(crate) const MAX_HISTORY: usize = 500;
+/// Files kept per transfer in history. Larger folders keep their first files.
+pub(crate) const MAX_HISTORY_FILES: usize = 200;
 const FORMAT_VERSION: u32 = 1;
 
 #[derive(Serialize, Deserialize)]
@@ -95,6 +97,9 @@ impl HistoryStore {
         if let Some(peer) = snapshot.peer.as_mut() {
             peer.endpoint = None;
         }
+        // A folder can hold thousands of files; history keeps the first ones
+        // (files_total still says how many there were).
+        snapshot.files.truncate(MAX_HISTORY_FILES);
         self.transfers.retain(|t| t.id != snapshot.id);
         self.transfers.push(snapshot);
         self.sort_and_cap();
@@ -228,6 +233,25 @@ mod tests {
             error: None,
             ended_at_ms: Some(ended),
         }
+    }
+
+    #[test]
+    fn a_huge_folder_keeps_only_its_first_files_in_history() {
+        let mut h = HistoryStore::in_memory();
+        let mut t = snap("t1", "p", 1);
+        t.files = (0..1_500)
+            .map(|i| FileSummary {
+                name: format!("Big/{i:05}.bin"),
+                size: 1,
+                location: None,
+            })
+            .collect();
+        t.files_total = 1_500;
+        h.record(t).unwrap();
+        let kept = h.get("t1").unwrap();
+        assert_eq!(kept.files.len(), MAX_HISTORY_FILES);
+        assert_eq!(kept.files[0].name, "Big/00000.bin");
+        assert_eq!(kept.files_total, 1_500);
     }
 
     fn loc(location: &str) -> Vec<FileLocation> {

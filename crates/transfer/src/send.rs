@@ -205,17 +205,28 @@ fn sendable_name(name: &str) -> Result<String, TransferError> {
     Ok(relative_path)
 }
 
+/// A folder ready to send.
+#[derive(Debug)]
+pub struct FolderSources {
+    /// Every file to send, in path order.
+    pub files: Vec<SourceFile>,
+    /// Files and folders left out because their names can't be sent
+    /// (control characters, characters Windows forbids, and so on).
+    pub skipped: usize,
+}
+
 /// Every regular file inside `root`, named `<folder>/<path inside>`. Links are
 /// skipped (never followed), so nothing outside the folder is sent. Empty
-/// subfolders are not sent. Fails if there are no files, or too many.
-pub async fn prepare_folder(root: &Path) -> Result<Vec<SourceFile>, TransferError> {
+/// subfolders are not sent, nor anything whose name can't be sent (counted in
+/// [`FolderSources::skipped`]). Fails if no file is left, or there are too many.
+pub async fn prepare_folder(root: &Path) -> Result<FolderSources, TransferError> {
     let root = root.to_path_buf();
     tokio::task::spawn_blocking(move || walk_folder(&root))
         .await
         .map_err(|e| local(ErrorCode::InternalError, format!("folder walk failed: {e}")))?
 }
 
-fn walk_folder(root: &Path) -> Result<Vec<SourceFile>, TransferError> {
+fn walk_folder(root: &Path) -> Result<FolderSources, TransferError> {
     let unreadable = |p: &Path, e: std::io::Error| {
         local(
             ErrorCode::PermissionDenied,
@@ -235,6 +246,8 @@ fn walk_folder(root: &Path) -> Result<Vec<SourceFile>, TransferError> {
         .ok_or_else(|| local(ErrorCode::PathUnsafe, "folder name is not valid UTF-8"))?
         .to_owned();
     let mut out = Vec::new();
+    let mut skipped = 0;
+    let mut first_bad = None;
     // (directory on disk, its path as sent)
     let mut stack = vec![(root.to_path_buf(), top)];
     while let Some((dir, prefix)) = stack.pop() {
@@ -250,10 +263,18 @@ fn walk_folder(root: &Path) -> Result<Vec<SourceFile>, TransferError> {
                 continue;
             }
             let name = entry.file_name();
-            let name = name
-                .to_str()
-                .ok_or_else(|| local(ErrorCode::PathUnsafe, "a name is not valid UTF-8"))?;
+            let Some(name) = name.to_str() else {
+                skipped += 1;
+                continue;
+            };
             let sent = format!("{prefix}/{name}");
+            if (kind.is_dir() || kind.is_file())
+                && let Err(e) = sendable_name(&sent)
+            {
+                skipped += 1;
+                first_bad.get_or_insert(e);
+                continue;
+            }
             if kind.is_dir() {
                 stack.push((path, sent));
             } else if kind.is_file() {
@@ -274,13 +295,18 @@ fn walk_folder(root: &Path) -> Result<Vec<SourceFile>, TransferError> {
         }
     }
     if out.is_empty() {
-        return Err(local(
-            ErrorCode::InvalidManifest,
-            format!("{} has no files to send", root.display()),
-        ));
+        return Err(first_bad.unwrap_or_else(|| {
+            local(
+                ErrorCode::InvalidManifest,
+                format!("{} has no files to send", root.display()),
+            )
+        }));
     }
     out.sort_by(|a, b| a.relative_path.cmp(&b.relative_path));
-    Ok(out)
+    Ok(FolderSources {
+        files: out,
+        skipped,
+    })
 }
 
 /// Aborts the background reader when the send finishes.

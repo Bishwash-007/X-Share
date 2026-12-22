@@ -18,6 +18,9 @@ files directly: no accounts, no cloud.
 > - The Android app runs the same Rust core through UniFFI. It discovers, pairs, sends (file
 >   picker or share-in) and receives (to `Download/XShare`) with a Mac, verified on a phone, in
 >   the foreground only. iOS is not built.
+> - Both apps send whole folders (subfolders included), show speed and time left, keep a
+>   transfer history grouped by device, and add devices by QR code. Both have seven colour themes
+>   (System, Light, Dark and four Catppuccin flavours) and a choosable save folder.
 >
 > Specifications live in [`docs/`](docs/README.md). Progress is tracked in
 > [`docs/ROADMAP.md`](docs/ROADMAP.md).

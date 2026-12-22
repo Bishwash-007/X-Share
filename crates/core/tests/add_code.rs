@@ -112,3 +112,36 @@ async fn tries_the_next_address_when_one_is_unreachable() {
     let added = alice.core.connect_from_code(&code.to_uri()).await.unwrap();
     assert_eq!(added.id, bob.core.local_device().id);
 }
+
+/// A code can only point at this network (private, link-local or loopback
+/// addresses). Connecting elsewhere would show this device's certificate,
+/// and so its ID, to whoever runs that host.
+#[tokio::test]
+async fn a_code_pointing_off_the_local_network_is_refused_without_connecting() {
+    let (alice, bob) = (device("Alice").await, device("Bob").await);
+    listen(&bob).await;
+    let mut code = AddCode::parse(&bob.core.my_add_code().unwrap()).unwrap();
+    for public in ["203.0.113.7:47800", "8.8.8.8:47800", "[2001:db8::1]:47800"] {
+        code.addresses = vec![public.parse().unwrap()];
+        let started = std::time::Instant::now();
+        let err = alice
+            .core
+            .connect_from_code(&code.to_uri())
+            .await
+            .unwrap_err();
+        assert_eq!(err.code, CoreErrorCode::InvalidInput, "{public}");
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(1),
+            "{public} was tried"
+        );
+    }
+    // A code mixing both keeps only the local addresses, and works.
+    code.addresses = vec!["8.8.8.8:47800".parse().unwrap()];
+    code.addresses.extend(
+        AddCode::parse(&bob.core.my_add_code().unwrap())
+            .unwrap()
+            .addresses,
+    );
+    let added = alice.core.connect_from_code(&code.to_uri()).await.unwrap();
+    assert_eq!(added.id, bob.core.local_device().id);
+}

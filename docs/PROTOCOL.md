@@ -491,6 +491,10 @@ xshare://add?v=1&id=<device ID: 64 lowercase hex>&a=<ip:port>[&a=<ip:port>…]&n
   are ignored, so later versions can add some. Anything else is not an add code.
 - A scanner connects to the addresses in order and **must** check that the TLS key matches `id`
   (§10.8). A reachable device with another key is refused, and nothing is added.
+- A scanner **must** ignore addresses that are not on a local network (loopback, IPv4 private or
+  link-local, IPv6 unique-local or link-local). Connecting shows the scanner's certificate, so a
+  hostile code pointing at an internet host would learn the scanner's device ID. A code with no
+  local address is refused without connecting.
 - The code is not secret and is **not pairing**. It only says where to connect and which key to
   expect. Trust still needs the verification code (IDENTITY_AND_PAIRING.md). The name is not
   authenticated: it is shown only until the device's own name is known.

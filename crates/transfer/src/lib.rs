@@ -46,8 +46,8 @@ pub use inbound::{Inbound, InboundKind, accept_inbound};
 pub use pairing::{PairingOutcome, PairingPrompt, pair_initiate, pair_respond};
 pub use receive::{Decision, IncomingOffer, OfferedFile, ReceiveOutcome, SavedFile, receive};
 pub use send::{
-    OpenedFile, SendOutcome, SourceFile, SourceLocation, prepare_folder, prepare_opened,
-    prepare_sources, send,
+    FolderSources, OpenedFile, SendOutcome, SourceFile, SourceLocation, prepare_folder,
+    prepare_opened, prepare_sources, send,
 };
 pub use state::{Direction, IllegalTransition, TransferState};
 pub use tokio_util::sync::CancellationToken;

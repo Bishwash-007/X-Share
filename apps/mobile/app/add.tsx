@@ -31,6 +31,9 @@ export default function AddDevice() {
   // A code that was just refused is ignored until another one is seen, so a
   // code held in front of the camera doesn't repeat the same error.
   const refused = useRef<string | null>(null);
+  // The camera reports a code many times a second; state updates too late to
+  // stop the repeats, so a ref guards the one connection attempt.
+  const working = useRef(false);
 
   // Ask for the camera only here, the first time this screen opens.
   useEffect(() => {
@@ -40,12 +43,13 @@ export default function AddDevice() {
   const done = (id: string) => router.replace({ pathname: "/device/[id]", params: { id } });
 
   const scanned = async ({ data }: BarcodeScanningResult) => {
-    if (busy || data === refused.current) return;
+    if (working.current || data === refused.current) return;
     if (!data.startsWith(CODE_PREFIX)) {
       refused.current = data;
       setProblem("This isn't an XShare code.");
       return;
     }
+    working.current = true;
     setBusy(true);
     setProblem(null);
     try {
@@ -60,6 +64,7 @@ export default function AddDevice() {
           : err.message,
       );
     } finally {
+      working.current = false;
       setBusy(false);
     }
   };

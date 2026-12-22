@@ -125,7 +125,9 @@ pub async fn forget_history(
 
 **Transfer history.** Each transfer that ends (any terminal state) is written to
 `transfer-history.json` in `PlatformServices.data_dir`, atomically (temporary file, then
-rename). The newest 500 are kept. `list_transfers` and `get_transfer` return live transfers
+rename). The newest 500 are kept, each with at most its first 200 files (`files_total` keeps
+the real count). If the event stream drops an ending, the next `list_transfers` (or the
+lag itself) records it, so no ended transfer is missing from history. `list_transfers` and `get_transfer` return live transfers
 and history together, active first and then newest ended first. The peer is shown as known now,
 falling back to the stored name. A damaged or newer-version file is renamed to
 `transfer-history.json.bad` and history starts empty, with a `CoreWarning` (`HISTORY_RESET`).
@@ -306,11 +308,14 @@ implementation differs or adds to them, the difference is listed here.
     values supplied by the UI are never trusted.
   - `SourceEntry::Directory` with a desktop path sends every regular file inside it, named
     `<folder>/<path inside>` (for example `Trip/day 1/a.jpg`), in path order. Links are skipped,
-    never followed, so nothing outside the folder is sent. Empty subfolders are not sent. A folder
-    with no files, or more than 10,000, fails the transfer locally.
+    never followed, so nothing outside the folder is sent. Empty subfolders are not sent. Items
+    whose names can't be sent (control characters, characters Windows forbids, and so on) are
+    left out, with a `CoreWarning` (`FOLDER_ITEMS_SKIPPED`) giving the count. A folder with no
+    sendable files, or more than 10,000, fails the transfer locally.
   - `create_transfer_from_opened` names may include folders the same way. That is how the phone
     sends a folder: the platform adapter walks it and opens each file. The names are validated
-    like any relative path (`PATH_UNSAFE` for `..`, absolute or empty segments).
+    like any relative path. An unsendable name inside a folder (it contains `/`) is left out and
+    counted as above; one on a file picked on its own fails with `PATH_UNSAFE`.
   - Mobile `SourceHandle`s in `create_transfer` return `UNSUPPORTED_PLATFORM_FEATURE`. Mobile
     adapters use `create_transfer_from_opened`.
   - `OutgoingTransferRequest.allow_unpaired` must be set to send to an unpaired device. Otherwise

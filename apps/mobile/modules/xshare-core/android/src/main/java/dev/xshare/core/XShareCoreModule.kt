@@ -123,8 +123,10 @@ class XShareCoreModule : Module() {
   private var pendingSendPick: Promise? = null
 
   private fun startPick(promise: Promise, intent: Intent, code: Int, what: String) {
-    if (pendingSendPick != null) throw XShareException("INVALID_INPUT", "A picker is already open")
     val activity = appContext.currentActivity ?: throw XShareException("INTERNAL", "no activity")
+    // A picker covers the screen, so one still pending here lost its result
+    // (e.g. the activity was recreated): end it as cancelled, don't block.
+    pendingSendPick?.resolve(emptyList<Map<String, Any?>>())
     pendingSendPick = promise
     try {
       activity.startActivityForResult(intent, code)
@@ -182,15 +184,17 @@ class XShareCoreModule : Module() {
           // refresh it does on this event already sees the locations.
           scope.launch {
             val result = runCatching { files.exportReceived(File(directory), saveFolder) }
-            result.getOrNull()?.let { recordLocations(transferId, it.files) }
+            val done = result.getOrNull()
+            done?.let { recordLocations(transferId, it.files) }
+            val problem =
+              result.exceptionOrNull()?.let { "Saving the received files failed: ${it.javaClass.simpleName}" }
+                ?: done?.takeIf { it.failed > 0 }?.let {
+                  Log.w(TAG, "some received files could not be saved", it.error)
+                  "${it.failed} file(s) couldn't be saved; XShare will try again next time it starts."
+                }
             sendEvent(
               "onFilesSaved",
-              savedMap(
-                transferId,
-                result.getOrNull()?.files.orEmpty(),
-                result.exceptionOrNull()?.let { "Saving the received files failed: ${it.javaClass.simpleName}" },
-                result.getOrNull()?.fellBack == true,
-              ),
+              savedMap(transferId, done?.files.orEmpty(), problem, done?.fellBack == true),
             )
           }
         }
@@ -292,9 +296,11 @@ class XShareCoreModule : Module() {
 
     /** Opens Android's folder picker; resolves true once a folder is chosen, false if the user backs out. */
     AsyncFunction("pickSaveFolder") { promise: Promise ->
-      if (pendingPick != null) throw XShareException("INVALID_INPUT", "A folder picker is already open")
       val activity =
         appContext.currentActivity ?: throw XShareException("INTERNAL", "no activity")
+      // As in startPick: a pick still pending lost its result; end it as cancelled.
+      pendingPick?.resolve(false)
+      pendingPick = null
       val intent =
         Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).addFlags(
           Intent.FLAG_GRANT_READ_URI_PERMISSION or

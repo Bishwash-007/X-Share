@@ -405,8 +405,21 @@ impl XShareCore {
     pub async fn connect_from_code(&self, code: &str) -> Result<DeviceSummary, CoreError> {
         let code = xshare_protocol::AddCode::parse(code.trim())
             .map_err(|_| CoreError::invalid("This isn't an XShare code."))?;
+        // Only this network: connecting elsewhere would show our certificate
+        // (and so our device ID) to whoever runs that host.
+        let local: Vec<SocketAddr> = code
+            .addresses
+            .iter()
+            .copied()
+            .filter(|a| on_local_network(a.ip()))
+            .collect();
+        if local.is_empty() {
+            return Err(CoreError::invalid(
+                "This code points outside your network. Nothing was added.",
+            ));
+        }
         let mut last = None;
-        for addr in &code.addresses {
+        for addr in &local {
             match self.probe_key(*addr).await {
                 Ok(id) if id.as_str() == code.device_id => {
                     return self.remember_manual(id.as_str(), *addr, code.name.as_deref());
@@ -865,13 +878,20 @@ impl XShareCore {
             }
             let prepared = match pending {
                 Pending::Paths(paths) => prepare_local(&paths).await,
-                Pending::Opened(files) => files
-                    .into_iter()
-                    .map(|f| prepare_opened(f.file, &f.display_name))
-                    .collect(),
+                Pending::Opened(files) => prepare_opened_all(files),
             };
             let sources = match prepared {
-                Ok(s) => s,
+                Ok((s, skipped)) => {
+                    if skipped > 0 {
+                        inner.warn(
+                            "FOLDER_ITEMS_SKIPPED",
+                            &format!(
+                                "{skipped} item(s) in the folder were left out: their names can't be sent"
+                            ),
+                        );
+                    }
+                    s
+                }
                 Err(e) => return tracker.fail(&e),
             };
             tracker.describe_sources(&sources);
@@ -1024,6 +1044,7 @@ impl XShareCore {
         filter: TransferFilter,
     ) -> Result<Vec<TransferSnapshot>, CoreError> {
         let inner = &self.inner;
+        inner.reconcile_finished();
         let live: Vec<TransferSnapshot> = inner
             .registry
             .list()
@@ -1169,6 +1190,38 @@ impl Inner {
     }
 
     /// Stores a transfer that just ended in the history.
+    /// Catches up with transfers that ended without their final event being
+    /// seen (the event stream can drop events when it lags): records them in
+    /// history and drops their speed meters. Cheap; idempotent.
+    fn reconcile_finished(&self) {
+        let ended: Vec<_> = self
+            .registry
+            .list()
+            .into_iter()
+            .filter(|s| s.state.is_terminal())
+            .map(|s| s.transfer_id)
+            .collect();
+        {
+            let mut rates = lock(&self.rates);
+            for id in &ended {
+                rates.remove(&id.to_string());
+            }
+        }
+        let missing: Vec<_> = {
+            let history = lock(&self.history);
+            ended
+                .into_iter()
+                .filter(|id| {
+                    let id = id.to_string();
+                    history.get(&id).is_none() && !history.was_removed(&id)
+                })
+                .collect()
+        };
+        for id in missing {
+            self.remember_finished(id);
+        }
+    }
+
     fn remember_finished(&self, id: xshare_protocol::TransferId) {
         let Some(s) = self.registry.snapshot(id) else {
             return;
@@ -1483,6 +1536,8 @@ async fn forward_transfer_events(weak: std::sync::Weak<Inner>) {
             Ok(e) => e,
             Err(broadcast::error::RecvError::Lagged(n)) => {
                 if let Some(inner) = weak.upgrade() {
+                    // A dropped "ended" event must not lose the history record.
+                    inner.reconcile_finished();
                     inner.warn(
                         "EVENTS_DROPPED",
                         &format!("{n} transfer events dropped; re-read snapshots"),
@@ -1684,6 +1739,21 @@ async fn handle_inbound(
 }
 
 /// Files waiting for their send task.
+/// Loopback, private (RFC 1918, IPv6 unique-local) or link-local: an address
+/// a device on the same network can have.
+fn on_local_network(ip: std::net::IpAddr) -> bool {
+    match ip {
+        std::net::IpAddr::V4(v4) => v4.is_loopback() || v4.is_private() || v4.is_link_local(),
+        std::net::IpAddr::V6(v6) => {
+            if let Some(v4) = v6.to_ipv4_mapped() {
+                return on_local_network(std::net::IpAddr::V4(v4));
+            }
+            let first = v6.segments()[0];
+            v6.is_loopback() || (first & 0xfe00) == 0xfc00 || (first & 0xffc0) == 0xfe80
+        }
+    }
+}
+
 /// A file or folder on this device's disk, to send.
 enum LocalSource {
     File(PathBuf),
@@ -1691,15 +1761,45 @@ enum LocalSource {
 }
 
 /// Files and folders, in the order chosen, ready to send.
-async fn prepare_local(sources: &[LocalSource]) -> Result<Vec<SourceFile>, TransferError> {
+/// Also returns how many items inside folders were left out.
+async fn prepare_local(sources: &[LocalSource]) -> Result<(Vec<SourceFile>, usize), TransferError> {
     let mut out = Vec::new();
+    let mut skipped = 0;
     for s in sources {
         match s {
             LocalSource::File(p) => out.extend(prepare_sources(std::slice::from_ref(p)).await?),
-            LocalSource::Folder(p) => out.extend(prepare_folder(p).await?),
+            LocalSource::Folder(p) => {
+                let folder = prepare_folder(p).await?;
+                skipped += folder.skipped;
+                out.extend(folder.files);
+            }
         }
     }
-    Ok(out)
+    Ok((out, skipped))
+}
+
+/// Files the platform opened. One inside a folder (name has a `/`) whose name
+/// can't be sent is left out and counted; a file picked on its own, or a
+/// folder with nothing sendable left, fails.
+fn prepare_opened_all(files: Vec<OpenedSource>) -> Result<(Vec<SourceFile>, usize), TransferError> {
+    let mut out = Vec::new();
+    let mut skipped = 0;
+    let mut first_bad = None;
+    for f in files {
+        let in_folder = f.display_name.contains('/');
+        match prepare_opened(f.file, &f.display_name) {
+            Ok(s) => out.push(s),
+            Err(e) if in_folder && e.code == ErrorCode::PathUnsafe => {
+                skipped += 1;
+                first_bad.get_or_insert(e);
+            }
+            Err(e) => return Err(e),
+        }
+    }
+    match first_bad {
+        Some(e) if out.is_empty() => Err(e),
+        _ => Ok((out, skipped)),
+    }
 }
 
 enum Pending {

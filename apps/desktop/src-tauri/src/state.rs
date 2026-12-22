@@ -75,7 +75,7 @@ pub struct FileInfo {
     pub name: String,
     /// Size in bytes (0 for folders).
     pub size: u64,
-    /// Folders cannot be sent yet.
+    /// A folder: sent with its subfolders.
     pub is_dir: bool,
 }
 
