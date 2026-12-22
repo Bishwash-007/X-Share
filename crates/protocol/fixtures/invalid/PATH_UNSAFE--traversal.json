@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "messageId": "6f1c3c1e-8a4b-4c2d-9e7f-000000000029",
+  "type": "TRANSFER_REQUEST",
+  "sessionId": "0b7e2f4a-1c3d-4e5f-8a9b-0c1d2e3f4a5b",
+  "payload": {
+    "transferId": "3d5e7f9a-2b4c-4d6e-8f0a-1b2c3d4e5f60",
+    "totalSize": 1,
+    "entries": [
+      {
+        "fileId": "a1000000-0000-4000-8000-000000000001",
+        "relativePath": "../../etc/passwd",
+        "size": 1
+      }
+    ]
+  }
+}

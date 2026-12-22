@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "messageId": "6f1c3c1e-8a4b-4c2d-9e7f-000000000012",
+  "sessionId": "0b7e2f4a-1c3d-4e5f-8a9b-0c1d2e3f4a5b",
+  "payload": {
+    "deviceId": "dev_A1-b2",
+    "displayName": "Alice's MacBook",
+    "platform": "macos",
+    "appVersion": "0.1.0",
+    "supportedVersions": [
+      {
+        "major": 1,
+        "minor": 0
+      }
+    ]
+  }
+}

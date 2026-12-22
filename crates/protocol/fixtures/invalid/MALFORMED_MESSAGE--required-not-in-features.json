@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "messageId": "6f1c3c1e-8a4b-4c2d-9e7f-00000000001b",
+  "type": "CAPABILITIES",
+  "sessionId": "0b7e2f4a-1c3d-4e5f-8a9b-0c1d2e3f4a5b",
+  "payload": {
+    "protocol": {
+      "major": 1,
+      "minor": 0
+    },
+    "features": [
+      "folders",
+      "sha256"
+    ],
+    "required": [
+      "resume"
+    ]
+  }
+}

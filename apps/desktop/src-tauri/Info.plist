@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Merged by Tauri into the macOS app bundle. macOS asks the user for Local
+  Network access the first time XShare announces or browses (mDNS) or connects
+  to a device on the LAN; this text is shown in that prompt. NSBonjourServices
+  must list the DNS-SD type from docs/PROTOCOL.md §3.1, or browsing is blocked.
+-->
+<plist version="1.0">
+<dict>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>XShare finds nearby devices and sends files to them directly over your local network.</string>
+  <key>NSBonjourServices</key>
+  <array>
+    <string>_xshare._tcp</string>
+  </array>
+</dict>
+</plist>

@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "messageId": "6f1c3c1e-8a4b-4c2d-9e7f-000000000014",
+  "type": "TRANSFER_START",
+  "sessionId": "0b7e2f4a-1c3d-4e5f-8a9b-0c1d2e3f4a5b",
+  "payload": {
+    "transferId": "3D5E7F9A-2B4C-4D6E-8F0A-1B2C3D4E5F60"
+  }
+}

@@ -1,0 +1,21 @@
+[package]
+name = "xshare-discovery"
+description = "XShare LAN peer discovery (mDNS/DNS-SD) and manual-endpoint fallback."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+xshare-protocol.workspace = true
+mdns-sd.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["macros", "time"] }
+
+[dev-dependencies]
+xshare-protocol.workspace = true
+tokio = { workspace = true, features = ["rt", "rt-multi-thread", "macros", "time"] }
+
+[lints]
+workspace = true

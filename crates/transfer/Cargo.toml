@@ -1,0 +1,30 @@
+[package]
+name = "xshare-transfer"
+description = "XShare streaming transfer engine: progress, cancellation, integrity."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+xshare-protocol.workspace = true
+xshare-transport.workspace = true
+xshare-storage.workspace = true
+serde.workspace = true
+sha2.workspace = true
+thiserror.workspace = true
+unicode-normalization.workspace = true
+uuid = { workspace = true, features = ["v4"] }
+tokio = { workspace = true, features = ["fs", "io-util", "rt", "sync", "time", "macros"] }
+tokio-util.workspace = true
+
+[dev-dependencies]
+xshare-identity.workspace = true
+xshare-protocol.workspace = true
+xshare-transport.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["fs", "io-util", "rt", "rt-multi-thread", "sync", "time", "macros", "net"] }
+
+[lints]
+workspace = true

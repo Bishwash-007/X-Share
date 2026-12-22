@@ -1,0 +1,52 @@
+# Dependencies
+node_modules/
+
+# Rust
+/target/
+**/*.rs.bk
+
+# Build output
+dist/
+dist-ssr/
+*.tsbuildinfo
+
+# Tauri generated
+apps/desktop/src-tauri/gen/schemas/
+
+# Expo / React Native (Continuous Native Generation: never commit)
+.expo/
+expo-env.d.ts
+apps/mobile/android/
+apps/mobile/ios/
+.metro-health-check*
+web-build/
+
+# Secrets and signing material: never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p8
+*.p12
+*.jks
+*.keystore
+*.mobileprovision
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+
+# Mobile bridge build outputs (scripts/build-android-core.sh)
+apps/mobile/modules/xshare-core/android/src/main/jniLibs/
+apps/mobile/modules/xshare-core/android/src/main/java/uniffi/
+apps/mobile/modules/xshare-core/android/build/

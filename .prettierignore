@@ -1,0 +1,19 @@
+# Generated / vendored
+node_modules
+pnpm-lock.yaml
+target
+dist
+.expo
+apps/mobile/android
+apps/mobile/ios
+apps/desktop/src-tauri/gen
+apps/mobile/assets/expo.icon
+
+# Specs are hand-authored; do not reformat them automatically.
+docs
+prompt.md
+
+# Protocol conformance fixtures are exact test inputs (some intentionally malformed).
+crates/protocol/fixtures
+**/*.generated.ts
+.superpowers/

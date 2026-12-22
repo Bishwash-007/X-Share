@@ -1,0 +1,28 @@
+[package]
+name = "xshare-core"
+description = "XShare platform-neutral core API: commands, events, and lifecycle."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+xshare-protocol.workspace = true
+if-addrs.workspace = true
+xshare-transport.workspace = true
+xshare-transfer.workspace = true
+xshare-identity.workspace = true
+xshare-discovery.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["fs", "macros", "net", "rt", "sync", "time"] }
+
+[dev-dependencies]
+serde_json.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["fs", "macros", "net", "rt", "rt-multi-thread", "sync", "time"] }
+
+[lints]
+workspace = true

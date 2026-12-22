@@ -1,0 +1,30 @@
+// Android side of the XShare core bridge (ADR-003). The Rust library
+// (libxshare_ffi.so) and its UniFFI Kotlin bindings are build outputs of
+// scripts/build-android.sh, not committed.
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'dev.xshare'
+version = '0.0.0'
+
+android {
+  namespace "dev.xshare.core"
+  defaultConfig {
+    versionCode 1
+    versionName "0.0.0"
+    // 64-bit phones plus 32-bit ARM (budget/older phones, e.g. Redmi 9C;
+    // added in T-012). x86 emulators are not built.
+    ndk { abiFilters "arm64-v8a", "armeabi-v7a" }
+  }
+}
+
+dependencies {
+  // UniFFI's Kotlin bindings call the Rust library through JNA.
+  implementation "net.java.dev.jna:jna:5.19.1@aar"
+  // The folder the user picks for received files (Storage Access Framework).
+  implementation "androidx.documentfile:documentfile:1.0.1"
+  testImplementation "junit:junit:4.13.2"
+  // Coroutines (for the bindings' suspend functions) come from expo-modules-core.
+}

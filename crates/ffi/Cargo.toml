@@ -1,0 +1,29 @@
+[package]
+name = "xshare-ffi"
+description = "XShare mobile bridge: the core exposed to Kotlin (and later Swift) through UniFFI"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish = false
+
+[lib]
+# cdylib: libxshare_ffi.so loaded by the Android app. lib: Rust tests and bindgen.
+crate-type = ["cdylib", "lib"]
+name = "xshare_ffi"
+
+[dependencies]
+xshare-core.workspace = true
+xshare-identity.workspace = true
+zeroize.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "sync", "macros"] }
+uniffi.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

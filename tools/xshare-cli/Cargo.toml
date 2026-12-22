@@ -1,0 +1,23 @@
+[package]
+name = "xshare-cli"
+description = "Development-only CLI peers for exercising the XShare Rust core (not shipped)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "xshare-cli"
+path = "src/main.rs"
+
+[dependencies]
+xshare-discovery.workspace = true
+xshare-identity = { workspace = true, features = ["os-keyring"] }
+xshare-transfer.workspace = true
+xshare-transport.workspace = true
+clap.workspace = true
+tokio = { workspace = true, features = ["rt-multi-thread", "macros", "signal", "sync", "time", "io-std"] }
+
+[lints]
+workspace = true

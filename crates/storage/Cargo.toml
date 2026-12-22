@@ -1,0 +1,21 @@
+[package]
+name = "xshare-storage"
+description = "XShare safe file storage: path validation, temporary writes, finalization."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+xshare-protocol.workspace = true
+thiserror.workspace = true
+fs4.workspace = true
+tokio = { workspace = true, features = ["fs", "io-util"] }
+
+[dev-dependencies]
+tempfile.workspace = true
+tokio = { workspace = true, features = ["fs", "io-util", "rt", "macros"] }
+
+[lints]
+workspace = true
